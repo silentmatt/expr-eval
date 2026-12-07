@@ -128,6 +128,11 @@ exception.
     js> expr.evaluate({ x: 3 });
     8
 ```
+Function-valued object members are bound to their owner when read, so
+`object.method()` preserves `this`, including after `simplify()`. An extracted
+member function also retains its owner. Each access creates a new bound function,
+so its identity differs from the original function stored on the object.
+
 #### substitute(variable: string, expression: Expression | string | number)
 
 Create a new `Expression` with the specified variable replaced with another

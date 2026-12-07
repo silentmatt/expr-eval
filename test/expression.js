@@ -6,6 +6,64 @@ var assert = require('assert');
 var Parser = require('../dist/bundle').Parser;
 
 describe('Expression', function () {
+  describe('object method receivers', function () {
+    it('binds own methods and passes their arguments', function () {
+      var scope = { object: {
+        value: 40,
+        add: function (a, b) { return this.value + a + b; }
+      } };
+      assert.strictEqual(Parser.evaluate('object.add(1, 2)', scope), 43);
+    });
+
+    it('binds inherited array methods to the array', function () {
+      var scope = { items: [1, 2, 3] };
+      assert.strictEqual(Parser.evaluate('items.pop()', scope), 3);
+      assert.deepStrictEqual(scope.items, [1, 2]);
+    });
+
+    it('binds methods to the immediate owner in a nested path', function () {
+      var scope = { outer: { inner: {
+        value: 42,
+        read: function () { return this.value; }
+      } } };
+      assert.strictEqual(Parser.evaluate('outer.inner.read()', scope), 42);
+      assert.strictEqual(Parser.evaluate('outer.inner.value', scope), 42);
+    });
+
+    it('retains the owner when a member function is extracted', function () {
+      var scope = { object: {
+        value: 42,
+        read: function () { return this.value; }
+      } };
+      var read = Parser.evaluate('object.read', scope);
+      assert.strictEqual(read(), 42);
+      assert.strictEqual(scope.object.read.call({ value: 7 }), 7);
+    });
+
+    it('preserves receivers through simplify without calling the method', function () {
+      var calls = 0;
+      var scope = { object: {
+        value: 40,
+        add: function (n) { calls++; return this.value + n; }
+      } };
+      var expression = Parser.parse('object.add(n)').simplify(scope);
+      assert.strictEqual(calls, 0);
+      assert.strictEqual(expression.evaluate({ n: 2 }), 42);
+      assert.strictEqual(calls, 1);
+    });
+
+    it('reads a method getter once', function () {
+      var reads = 0;
+      var object = { value: 42 };
+      Object.defineProperty(object, 'read', { get: function () {
+        reads++;
+        return function () { return this.value; };
+      } });
+      assert.strictEqual(Parser.evaluate('object.read()', { object: object }), 42);
+      assert.strictEqual(reads, 1);
+    });
+  });
+
   describe('evaluate()', function () {
     it('2 ^ x', function () {
       assert.strictEqual(Parser.evaluate('2 ^ x', { x: 3 }), 8);
